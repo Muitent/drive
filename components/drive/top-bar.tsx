@@ -1,12 +1,16 @@
 "use client";
 
 import { DriveIcon } from "@/components/drive/icon";
+import { useProfile } from "@/components/contexts/profile-context";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export function TopBar() {
   const pathname = usePathname();
   const isProfilePage = pathname === "/profile";
+  const { profile } = useProfile();
+  const profileLabel = profile?.email || profile?.name || "Profile";
+  const avatarLabel = profileLabel.slice(0, 1).toUpperCase();
 
   return (
     <header className="flex h-[72px] items-center justify-between gap-4 border-b border-[#e6e8df] bg-[#fbfbf8] px-5 sm:px-8">
@@ -16,7 +20,7 @@ export function TopBar() {
           /
         </span>
         <span className="font-medium text-[#27352e]">
-          {isProfilePage ? "Account" : "My Drive"}
+          {isProfilePage ? "Account" : profile?.name || "My Drive"}
         </span>
       </div>
 
@@ -34,11 +38,11 @@ export function TopBar() {
           className="flex items-center gap-2.5 rounded-full border border-[#e6e8df] bg-white py-1 pl-1 pr-3 transition hover:border-[#c4f06a]"
         >
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#dce9cf] text-xs font-bold text-[#344a31]">
-            {isProfilePage ? "D" : "U"}
+            {avatarLabel}
           </div>
           <div className="hidden leading-tight sm:block">
             <p className="text-xs font-semibold text-[#27352e]">
-              {isProfilePage ? "Dashboard" : "Profile"}
+              {profileLabel}
             </p>
           </div>
           <DriveIcon

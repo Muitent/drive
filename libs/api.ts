@@ -35,10 +35,10 @@ export async function api<T>(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`/api/backend${input}`, {
+  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${input}`, {
     ...init,
     headers,
-    credentials: "same-origin",
+    credentials: "include",
   });
 
   if (response.status === 204) {

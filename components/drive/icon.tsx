@@ -17,6 +17,11 @@ const paths = {
   cloud: (
     <path d="M20 16.2A4.5 4.5 0 0 0 18.5 7H17a7 7 0 0 0-13.6 2.3A4.5 4.5 0 0 0 4.5 18H18a3 3 0 0 0 2-1.8Z" />
   ),
+  edit: (
+    <>
+      <path d="m16 4 4 4M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z" />
+    </>
+  ),
   file: (
     <>
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -44,6 +49,12 @@ const paths = {
       <circle cx="8.5" cy="8.5" r="1.5" />
       <path d="m21 15-5-5L5 21" />
     </>
+  ),
+  maximize: (
+    <path d="m9 9-6-6m0 5V3h5m7 6 6-6m-5 0h5v5M9 15l-6 6m0-5v5h5m7-6 6 6m-5 0h5v-5" />
+  ),
+  minimize: (
+    <path d="m3 3 6 6m0-5v5H4m17-5-6 6m0-5v5h5M3 21l6-6m0 5v-5H4m17 6-6-6m0 5v-5h5" />
   ),
   search: (
     <>

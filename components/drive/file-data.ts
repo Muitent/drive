@@ -8,24 +8,37 @@ export type DriveFile = {
   type?: string;
 };
 
-function isDriveFile(value: unknown): value is DriveFile {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "id" in value &&
-    typeof value.id === "string" &&
-    "name" in value &&
-    typeof value.name === "string" &&
-    (!("size" in value) ||
-      typeof value.size === "number" ||
-      value.size === null) &&
-    (!("updatedAt" in value) ||
-      typeof value.updatedAt === "string" ||
-      value.updatedAt === null) &&
-    (!("type" in value) ||
-      typeof value.type === "string" ||
-      value.type === null)
-  );
+function parseDriveFile(value: unknown): DriveFile | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+
+  const file = value as Record<string, unknown>;
+  const id = file.id ?? file._id;
+  const name = file.name ?? file.originalName;
+  const size = file.size;
+  const updatedAt = file.updatedAt ?? file.createdAt;
+  const type = file.type ?? file.mimeType;
+
+  if (
+    typeof id !== "string" ||
+    typeof name !== "string" ||
+    (size !== undefined && size !== null && typeof size !== "number") ||
+    (updatedAt !== undefined &&
+      updatedAt !== null &&
+      typeof updatedAt !== "string") ||
+    (type !== undefined && type !== null && typeof type !== "string")
+  ) {
+    return null;
+  }
+
+  return {
+    id,
+    name,
+    ...(typeof size === "number" ? { size } : {}),
+    ...(typeof updatedAt === "string" ? { updatedAt } : {}),
+    ...(typeof type === "string" ? { type } : {}),
+  };
 }
 
 export function parseDriveFiles(data: unknown): DriveFile[] | null {
@@ -39,17 +52,18 @@ export function parseDriveFiles(data: unknown): DriveFile[] | null {
         ? data.files
         : null;
 
-  if (!files || !files.every(isDriveFile)) {
+  if (!files) {
     return null;
   }
 
-  return files.map((file) => ({
-    id: file.id,
-    name: file.name,
-    ...(typeof file.size === "number" ? { size: file.size } : {}),
-    ...(typeof file.updatedAt === "string"
-      ? { updatedAt: file.updatedAt }
-      : {}),
-    ...(typeof file.type === "string" ? { type: file.type } : {}),
-  }));
+  const parsedFiles: DriveFile[] = [];
+  for (const file of files) {
+    const parsedFile = parseDriveFile(file);
+    if (!parsedFile) {
+      return null;
+    }
+    parsedFiles.push(parsedFile);
+  }
+
+  return parsedFiles;
 }

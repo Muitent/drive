@@ -1,70 +1,22 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useProfile } from "@/components/contexts/profile-context";
 import { DriveIcon } from "@/components/drive/icon";
 import { SessionAccessMessage } from "@/components/drive/session-access-message";
-import {
-  api,
-  getAuthorizationIssue,
-  type AuthorizationIssue,
-} from "@/libs/api";
+import Link from "next/link";
 
-type Profile = {
-  authenticated: boolean;
-  userId: string;
-  name?: string;
-  email?: string;
-};
-
-function isProfile(data: unknown): data is Profile {
-  return (
-    typeof data === "object" &&
-    data !== null &&
-    "authenticated" in data &&
-    typeof data.authenticated === "boolean" &&
-    "userId" in data &&
-    typeof data.userId === "string" &&
-    (!("name" in data) || typeof data.name === "string") &&
-    (!("email" in data) || typeof data.email === "string")
+function formatCreatedAt(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return value;
+  }
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+    date,
   );
 }
 
 export function ProfileContent() {
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [sessionError, setSessionError] = useState("");
-  const [authorizationIssue, setAuthorizationIssue] =
-    useState<AuthorizationIssue | null>(null);
-
-  useEffect(() => {
-    async function loadProfile() {
-      const response = await api<unknown>("/api/me", { method: "GET" });
-      const profileData = response.data;
-
-      if (response.error) {
-        setAuthorizationIssue(getAuthorizationIssue(response));
-        setSessionError(response.error);
-      } else if (!isProfile(profileData)) {
-        setSessionError("Your session could not be verified. Please sign in.");
-      } else if (!profileData.authenticated) {
-        setAuthorizationIssue("session-expired");
-        setSessionError("Your session could not be verified. Please sign in.");
-      } else {
-        setProfile(profileData);
-      }
-      setLoading(false);
-    }
-
-    void loadProfile().catch((error: unknown) => {
-      setSessionError(
-        error instanceof Error
-          ? error.message
-          : "Unable to verify your session. Please try again.",
-      );
-      setLoading(false);
-    });
-  }, []);
+  const { profile, loading, error, authorizationIssue } = useProfile();
 
   if (loading) {
     return (
@@ -86,10 +38,10 @@ export function ProfileContent() {
       <main className="mx-auto w-full max-w-5xl px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
         <section className="rounded-2xl border border-[#e6e8df] bg-white p-8 text-center shadow-sm">
           <h1 className="text-xl font-semibold text-slate-950">
-            Could not verify your session
+            Could not load your profile
           </h1>
           <p role="alert" className="mt-3 text-sm text-[#7b8179]">
-            {sessionError}
+            {error || "Unable to load your profile. Please try again."}
           </p>
           <Link
             href="/login"
@@ -156,12 +108,22 @@ export function ProfileContent() {
               </dd>
             </div>
           )}
-          <div className="grid gap-1 py-4 sm:grid-cols-[12rem_1fr] sm:gap-4">
-            <dt className="text-sm text-[#7b8179]">Account ID</dt>
-            <dd className="break-all font-mono text-sm text-[#536057]">
-              {profile.userId}
-            </dd>
-          </div>
+          {profile.userId && (
+            <div className="grid gap-1 py-4 sm:grid-cols-[12rem_1fr] sm:gap-4">
+              <dt className="text-sm text-[#7b8179]">Account ID</dt>
+              <dd className="break-all font-mono text-sm text-[#536057]">
+                {profile.userId}
+              </dd>
+            </div>
+          )}
+          {profile.createdAt && (
+            <div className="grid gap-1 py-4 sm:grid-cols-[12rem_1fr] sm:gap-4">
+              <dt className="text-sm text-[#7b8179]">Created</dt>
+              <dd className="text-sm font-medium text-[#27352e]">
+                {formatCreatedAt(profile.createdAt)}
+              </dd>
+            </div>
+          )}
         </dl>
       </section>
     </main>

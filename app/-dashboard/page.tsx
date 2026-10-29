@@ -4,6 +4,7 @@ import { DashboardContent } from "@/components/drive/dashboard-content";
 import { Sidebar } from "@/components/drive/sidebar";
 import { SessionAccessMessage } from "@/components/drive/session-access-message";
 import { TopBar } from "@/components/drive/top-bar";
+import { ProfileProvider } from "@/components/contexts/profile-context";
 import {
   api,
   getAuthorizationIssue,
@@ -96,14 +97,16 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#f7f8f3] text-[#202b25]">
-      <div className="flex min-h-screen">
-        <Sidebar />
-        <section className="min-w-0 flex-1">
-          <TopBar />
-          <DashboardContent />
-        </section>
-      </div>
-    </main>
+    <ProfileProvider>
+      <main className="min-h-screen bg-[#f7f8f3] text-[#202b25]">
+        <div className="flex min-h-screen">
+          <Sidebar />
+          <section className="min-w-0 flex-1 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:pb-0">
+            <TopBar />
+            <DashboardContent />
+          </section>
+        </div>
+      </main>
+    </ProfileProvider>
   );
 }

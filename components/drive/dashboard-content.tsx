@@ -6,6 +6,7 @@ import {
   parseDriveFiles,
   type DriveFile,
 } from "@/components/drive/file-data";
+import { FileActions } from "@/components/drive/file-actions";
 import { DriveIcon } from "@/components/drive/icon";
 import { SessionAccessMessage } from "@/components/drive/session-access-message";
 import {
@@ -238,10 +239,7 @@ export function DashboardContent() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f0f3e9] text-[#536b42] transition group-hover:bg-[#e8efd9]">
-                    <DriveIcon
-                      name={fileKind(file)}
-                      className="h-5 w-5"
-                    />
+                    <DriveIcon name={fileKind(file)} className="h-5 w-5" />
                   </span>
                   <span className="rounded-full bg-[#f5f6f1] px-2.5 py-1 text-[10px] font-medium text-[#7b8179]">
                     {file.type?.startsWith("image/")
@@ -249,16 +247,12 @@ export function DashboardContent() {
                       : file.type?.split("/").pop()?.toUpperCase() || "FILE"}
                   </span>
                 </div>
-                <h3
-                  className="mt-5 truncate text-sm font-semibold text-[#27352e]"
-                  title={file.name}
-                >
-                  {file.name}
-                </h3>
-                <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#8a9087]">
-                  <span>{formatUpdatedAt(file.updatedAt)}</span>
-                  <span>{formatFileSize(file.size)}</span>
-                </div>
+                <FileActions file={file}>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#8a9087]">
+                    <span>{formatUpdatedAt(file.updatedAt)}</span>
+                    <span>{formatFileSize(file.size)}</span>
+                  </div>
+                </FileActions>
               </article>
             ))}
           </div>

@@ -3,9 +3,11 @@
 import { DriveIcon } from "@/components/drive/icon";
 import { FILES_UPDATED_EVENT } from "@/components/drive/file-data";
 import { api } from "@/libs/api";
+import { useProfile } from "@/components/contexts/profile-context";
 import { useState, type ChangeEvent } from "react";
 
 export function DashboardHeading() {
+  const { profile } = useProfile();
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadError, setUploadError] = useState(false);
@@ -56,7 +58,7 @@ export function DashboardHeading() {
             YOUR WORKSPACE
           </p>
           <h1 className="text-3xl font-semibold tracking-[-0.04em] text-[#202b25] sm:text-4xl">
-            My Drive
+            {profile?.name || "My Drive"}
           </h1>
           <p className="mt-2 text-sm text-[#7b8179]">
             A little more room to think.
