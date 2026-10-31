@@ -2,11 +2,23 @@
 
 import { DashboardHeading } from "@/components/drive/dashboard-heading";
 import {
+  driveParentMatchesPath,
   FILES_UPDATED_EVENT,
-  parseDriveFiles,
+  parseDriveListing,
   type DriveFile,
+  type DriveFolder,
 } from "@/components/drive/file-data";
-import { FileActions } from "@/components/drive/file-actions";
+import {
+  DriveBrowserControls,
+  type DriveFilter,
+  type DriveView,
+  type SortOrder,
+} from "@/components/drive/drive-browser-controls";
+import { DriveBreadcrumbs } from "@/components/drive/drive-breadcrumbs";
+import {
+  DriveItemGrid,
+  type DriveBrowserItem,
+} from "@/components/drive/drive-item-grid";
 import { DriveIcon } from "@/components/drive/icon";
 import { SessionAccessMessage } from "@/components/drive/session-access-message";
 import {
@@ -16,57 +28,44 @@ import {
 } from "@/libs/api";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-function formatFileSize(size?: number) {
-  if (typeof size !== "number" || !Number.isFinite(size) || size < 0) {
-    return "—";
-  }
-  if (size < 1024) return `${size} B`;
-  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-  if (size < 1024 * 1024 * 1024) {
-    return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-  }
-  return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
-}
-
-function formatUpdatedAt(value?: string) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-  }).format(date);
-}
-
-function fileKind(file: DriveFile) {
-  if (file.type?.startsWith("image/")) return "image";
-  return "file";
-}
-
 export function DashboardContent() {
   const [files, setFiles] = useState<DriveFile[]>([]);
+  const [folders, setFolders] = useState<DriveFolder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [authorizationIssue, setAuthorizationIssue] =
     useState<AuthorizationIssue | null>(null);
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<"all" | "images" | "other">("all");
+  const [filter, setFilter] = useState<DriveFilter>("all");
+  const [view, setView] = useState<DriveView>("grid");
+  const [sortOrder, setSortOrder] = useState<SortOrder>("name-asc");
+  const [currentFolderPath, setCurrentFolderPath] = useState("/");
 
   const loadFiles = useCallback(async () => {
     setLoading(true);
     setError("");
 
     try {
-      const response = await api<unknown>("/api/files", { method: "GET" });
+      const folderEndpoint =
+        currentFolderPath === "/"
+          ? "/api/files"
+          : `/api/files/${currentFolderPath
+              .split("/")
+              .filter(Boolean)
+              .map(encodeURIComponent)
+              .join("/")}`;
+      const response = await api<unknown>(folderEndpoint, { method: "GET" });
       if (response.error) {
         setAuthorizationIssue(getAuthorizationIssue(response));
         setError(response.error);
       } else {
-        const parsedFiles = parseDriveFiles(response.data);
-        if (!parsedFiles) {
+        const listing = parseDriveListing(response.data);
+        if (!listing) {
           setError("The server returned an unexpected files response.");
         } else {
           setAuthorizationIssue(null);
-          setFiles(parsedFiles);
+          setFiles(listing.files);
+          setFolders(listing.folders);
         }
       }
     } catch (loadError) {
@@ -79,7 +78,7 @@ export function DashboardContent() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [currentFolderPath]);
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void loadFiles(), 0);
@@ -90,16 +89,67 @@ export function DashboardContent() {
     };
   }, [loadFiles]);
 
-  const imageCount = files.filter((file) => file.type?.startsWith("image/")).length;
+  const currentFiles = useMemo(
+    () =>
+      files.filter(
+        (file) => driveParentMatchesPath(file.parent, currentFolderPath),
+      ),
+    [currentFolderPath, files],
+  );
+  const currentFolders = useMemo(
+    () =>
+      folders.filter(
+        (folder) => driveParentMatchesPath(folder.parent, currentFolderPath),
+      ),
+    [currentFolderPath, folders],
+  );
+  const imageCount = currentFiles.filter((file) =>
+    file.type?.startsWith("image/"),
+  ).length;
+  const filteredFolders = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    return filter === "images"
+      ? []
+      : currentFolders.filter((folder) =>
+          folder.name.toLocaleLowerCase().includes(normalizedQuery),
+        );
+  }, [currentFolders, filter, query]);
   const filteredFiles = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase();
-    return files.filter((file) => {
+    return currentFiles.filter((file) => {
       const isImage = file.type?.startsWith("image/") ?? false;
       const matchesFilter =
         filter === "all" || (filter === "images" ? isImage : !isImage);
-      return matchesFilter && file.name.toLocaleLowerCase().includes(normalizedQuery);
+      return (
+        matchesFilter &&
+        file.name.toLocaleLowerCase().includes(normalizedQuery)
+      );
     });
-  }, [files, filter, query]);
+  }, [currentFiles, filter, query]);
+  const sortedItems = useMemo(() => {
+    const items: DriveBrowserItem[] = [
+      ...filteredFolders.map((folder) => ({ kind: "folder" as const, item: folder })),
+      ...filteredFiles.map((file) => ({ kind: "file" as const, item: file })),
+    ];
+
+    return items.sort((left, right) => {
+      if (sortOrder === "name-asc" || sortOrder === "name-desc") {
+        const comparison = left.item.name.localeCompare(right.item.name);
+        return sortOrder === "name-asc" ? comparison : -comparison;
+      }
+
+      const leftDate = left.item.updatedAt
+        ? new Date(left.item.updatedAt).getTime()
+        : 0;
+      const rightDate = right.item.updatedAt
+        ? new Date(right.item.updatedAt).getTime()
+        : 0;
+      return sortOrder === "newest"
+        ? rightDate - leftDate
+        : leftDate - rightDate;
+    });
+  }, [filteredFiles, filteredFolders, sortOrder]);
+  const hasVisibleItems = sortedItems.length > 0;
 
   if (authorizationIssue) {
     return <SessionAccessMessage issue={authorizationIssue} />;
@@ -107,18 +157,32 @@ export function DashboardContent() {
 
   return (
     <main className="mx-auto w-full max-w-[1440px] px-5 py-8 sm:px-8 lg:px-10 lg:py-10">
-      <DashboardHeading />
+      <DashboardHeading folderPath={currentFolderPath} />
 
-      <section aria-label="Drive overview" className="mt-8 grid gap-3 sm:grid-cols-2">
+      <section
+        aria-label="Drive overview"
+        className="mt-8 grid gap-3 sm:grid-cols-3"
+      >
         <div className="flex items-center justify-between rounded-2xl border border-[#e6e8df] bg-white px-5 py-4">
           <div>
             <p className="text-xs font-medium text-[#7b8179]">All files</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight text-[#202b25]">
-              {files.length}
+              {currentFiles.length}
             </p>
           </div>
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f0f3e9] text-[#536b42]">
             <DriveIcon name="file" className="h-5 w-5" />
+          </span>
+        </div>
+        <div className="flex items-center justify-between rounded-2xl border border-[#e6e8df] bg-white px-5 py-4">
+          <div>
+            <p className="text-xs font-medium text-[#7b8179]">Folders</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-[#202b25]">
+              {currentFolders.length}
+            </p>
+          </div>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f0f3e9] text-[#536b42]">
+            <DriveIcon name="folder" className="h-5 w-5" />
           </span>
         </div>
         <div className="flex items-center justify-between rounded-2xl border border-[#e6e8df] bg-white px-5 py-4">
@@ -163,32 +227,22 @@ export function DashboardContent() {
           </label>
         </div>
 
-        <div
-          aria-label="Filter files"
-          className="mt-5 flex gap-2 overflow-x-auto pb-1"
-        >
-          {(
-            [
-              ["all", "Everything"],
-              ["images", "Images"],
-              ["other", "Other files"],
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={filter === value}
-              onClick={() => setFilter(value)}
-              className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition ${
-                filter === value
-                  ? "bg-[#27352e] text-white"
-                  : "border border-[#e2e5dc] bg-white text-[#70786e] hover:border-[#c4f06a]"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <DriveBreadcrumbs
+          folderPath={currentFolderPath}
+          onNavigate={(path) => {
+            setCurrentFolderPath(path);
+            setQuery("");
+            setFilter("all");
+          }}
+        />
+        <DriveBrowserControls
+          filter={filter}
+          onFilterChange={setFilter}
+          sortOrder={sortOrder}
+          onSortChange={setSortOrder}
+          view={view}
+          onViewChange={setView}
+        />
 
         {loading ? (
           <div
@@ -211,51 +265,47 @@ export function DashboardContent() {
               Try again
             </button>
           </div>
-        ) : filteredFiles.length === 0 ? (
+        ) : !hasVisibleItems ? (
           <div className="mt-5 flex min-h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-[#d9ded2] bg-[#f7f8f3] px-6 py-12 text-center">
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-[#e8efd9] text-[#536b42]">
               <DriveIcon
-                name={files.length === 0 ? "upload" : "search"}
+                name={
+                  currentFiles.length === 0 && currentFolders.length === 0
+                    ? "upload"
+                    : "search"
+                }
                 className="h-5 w-5"
               />
             </span>
             <h3 className="mt-4 text-sm font-semibold text-[#27352e]">
-              {files.length === 0
-                ? "Your library is ready"
-                : "No files match that search"}
+              {currentFiles.length === 0 &&
+              currentFolders.length === 0 &&
+              currentFolderPath !== "/"
+                ? "This folder is empty"
+                : currentFiles.length === 0 && currentFolders.length === 0
+                  ? "Your library is ready"
+                : "No items match that search"}
             </h3>
             <p className="mt-1 max-w-sm text-sm leading-6 text-[#7b8179]">
-              {files.length === 0
-                ? "Upload your first file and it will show up here."
+              {currentFiles.length === 0 &&
+              currentFolders.length === 0 &&
+              currentFolderPath !== "/"
+                ? "Upload a file or create a folder here."
+                : currentFiles.length === 0 && currentFolders.length === 0
+                  ? "Create a folder or upload your first file."
                 : "Try another name or switch to a different filter."}
             </p>
           </div>
         ) : (
-          <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {filteredFiles.map((file) => (
-              <article
-                key={file.id}
-                className="group rounded-2xl border border-[#e6e8df] bg-white p-4 transition hover:-translate-y-0.5 hover:border-[#ccd7bd] hover:shadow-[0_12px_30px_-20px_rgba(39,53,46,0.4)]"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f0f3e9] text-[#536b42] transition group-hover:bg-[#e8efd9]">
-                    <DriveIcon name={fileKind(file)} className="h-5 w-5" />
-                  </span>
-                  <span className="rounded-full bg-[#f5f6f1] px-2.5 py-1 text-[10px] font-medium text-[#7b8179]">
-                    {file.type?.startsWith("image/")
-                      ? "IMAGE"
-                      : file.type?.split("/").pop()?.toUpperCase() || "FILE"}
-                  </span>
-                </div>
-                <FileActions file={file}>
-                  <div className="mt-2 flex items-center justify-between gap-2 text-xs text-[#8a9087]">
-                    <span>{formatUpdatedAt(file.updatedAt)}</span>
-                    <span>{formatFileSize(file.size)}</span>
-                  </div>
-                </FileActions>
-              </article>
-            ))}
-          </div>
+          <DriveItemGrid
+            items={sortedItems}
+            view={view}
+            onOpenFolder={(folder) => {
+              setCurrentFolderPath(folder.path);
+              setQuery("");
+              setFilter("all");
+            }}
+          />
         )}
       </section>
     </main>

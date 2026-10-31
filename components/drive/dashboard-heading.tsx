@@ -1,17 +1,24 @@
 "use client";
 
 import { DriveIcon } from "@/components/drive/icon";
-import { FILES_UPDATED_EVENT } from "@/components/drive/file-data";
+import {
+  FILES_UPDATED_EVENT,
+  normalizeDrivePath,
+} from "@/components/drive/file-data";
 import { api } from "@/libs/api";
 import { useProfile } from "@/components/contexts/profile-context";
+import { FolderComponent } from "@/components/drive/folder-component";
 import { useState, type ChangeEvent } from "react";
 
-export function DashboardHeading() {
+type DashboardHeadingProps = {
+  folderPath: string;
+};
+
+export function DashboardHeading({ folderPath }: DashboardHeadingProps) {
   const { profile } = useProfile();
   const [isUploading, setIsUploading] = useState(false);
   const [uploadMessage, setUploadMessage] = useState("");
   const [uploadError, setUploadError] = useState(false);
-
   async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
     const selectedFile = event.target.files?.[0];
     event.target.value = "";
@@ -22,11 +29,19 @@ export function DashboardHeading() {
 
     const formData = new FormData();
     formData.append("file", selectedFile);
+    const destination = normalizeDrivePath(folderPath);
+    const endpoint = destination !== "/"
+      ? `/api/files/upload${destination
+          .split("/")
+          .filter(Boolean)
+          .map((segment) => `/${encodeURIComponent(segment)}`)
+          .join("")}/file`
+      : "/api/files/upload/file";
     setIsUploading(true);
     setUploadMessage("");
 
     try {
-      const response = await api("/api/files", {
+      const response = await api(endpoint, {
         method: "POST",
         body: formData,
       });
@@ -39,7 +54,11 @@ export function DashboardHeading() {
 
       window.dispatchEvent(new Event(FILES_UPDATED_EVENT));
       setUploadError(false);
-      setUploadMessage(`${selectedFile.name} uploaded successfully.`);
+      setUploadMessage(
+        destination
+          ? `${selectedFile.name} uploaded to "${destination}".`
+          : `${selectedFile.name} uploaded successfully.`,
+      );
     } catch (error) {
       setUploadError(true);
       setUploadMessage(
@@ -65,6 +84,7 @@ export function DashboardHeading() {
           </p>
         </div>
         <div className="flex items-center gap-2.5">
+          <FolderComponent parentPath={folderPath} />
           <label
             htmlFor="upload-file"
             className={`flex h-11 items-center justify-center gap-2 rounded-full bg-[#c4f06a] px-5 text-sm font-semibold text-[#17241f] shadow-sm transition ${
@@ -85,6 +105,12 @@ export function DashboardHeading() {
           />
         </div>
       </div>
+      <p className="mt-3 text-xs text-[#7b8179]">
+        Uploading to:{" "}
+        <span className="font-medium text-[#536057]">
+          {normalizeDrivePath(folderPath)}
+        </span>
+      </p>
       {uploadMessage && (
         <p
           role={uploadError ? "alert" : "status"}

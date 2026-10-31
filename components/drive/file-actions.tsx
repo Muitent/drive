@@ -12,9 +12,14 @@ import { useState, type FormEvent, type ReactNode } from "react";
 type FileActionsProps = {
   file: DriveFile;
   children: ReactNode;
+  layout?: "grid" | "row";
 };
 
-export function FileActions({ file, children }: FileActionsProps) {
+export function FileActions({
+  file,
+  children,
+  layout = "grid",
+}: FileActionsProps) {
   const [showRenameDialog, setShowRenameDialog] = useState(false);
   const extensionIndex = file.name.lastIndexOf(".");
   const extension =
@@ -90,19 +95,27 @@ export function FileActions({ file, children }: FileActionsProps) {
 
   return (
     <>
-      <h3
-        className="mt-5 truncate text-sm font-semibold text-[#27352e]"
-        title={file.name}
+      <div className={layout === "row" ? "min-w-0 flex-1" : undefined}>
+        <h3
+          className={`truncate text-sm font-semibold text-[#27352e] ${
+            layout === "row" ? "" : "mt-3"
+          }`}
+          title={file.name}
+        >
+          {file.name}
+        </h3>
+        {children}
+        {error && !showRenameDialog && !showDeleteConfirmation && (
+          <p role="alert" className="mt-2 text-xs text-rose-700">
+            {error}
+          </p>
+        )}
+      </div>
+      <div
+        className={`flex justify-end gap-1.5 border-[#edf0e8] ${
+          layout === "row" ? "shrink-0" : "mt-3 border-t pt-2"
+        }`}
       >
-        {file.name}
-      </h3>
-      {children}
-      {error && !showRenameDialog && !showDeleteConfirmation && (
-        <p role="alert" className="mt-2 text-xs text-rose-700">
-          {error}
-        </p>
-      )}
-      <div className="mt-4 flex justify-end gap-2 border-t border-[#edf0e8] pt-3">
         <button
           type="button"
           aria-label={`Rename ${file.name}`}
@@ -112,7 +125,7 @@ export function FileActions({ file, children }: FileActionsProps) {
             setError("");
             setShowRenameDialog(true);
           }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-[#536b42] transition hover:bg-[#f0f3e9] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-[#536b42] transition hover:bg-[#f0f3e9] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <DriveIcon name="edit" className="h-3.5 w-3.5" />
           Rename
@@ -125,7 +138,7 @@ export function FileActions({ file, children }: FileActionsProps) {
             setError("");
             setShowDeleteConfirmation(true);
           }}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <DriveIcon name="trash" className="h-3.5 w-3.5" />
           Delete
